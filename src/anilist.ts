@@ -1,5 +1,5 @@
 // AniList public catalogue: read-only, no login. Terms: https://docs.anilist.co/guide/terms-of-use
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 export type Anime = { id: string; title: string; cover: string; color: string; genres: string[]; year: number | null; episodes: number; score: number | null; about: string };
 export type Media = { id: number; title: { english: string | null; romaji: string }; coverImage: { extraLarge: string; color: string | null }; genres: string[]; seasonYear: number | null; status: string; episodes: number | null; nextAiringEpisode: { episode: number } | null; averageScore: number | null; description: string | null };
@@ -50,7 +50,7 @@ export function useAniList<T>(query: string | null, variables: object) {
 export function useTitle(id: string) {
   const known = seen.get(id);
   const r = useAniList<{ Media: Media | null }>(known ? null : TITLE, { id: Number(id) });
-  const a = known ?? (r.data?.Media ? toAnime(r.data.Media) : undefined);
+  const a = useMemo(() => known ?? (r.data?.Media ? toAnime(r.data.Media) : undefined), [known, r.data?.Media]);
   const error = r.error ?? (r.data && !r.data.Media
     ? "This title is unavailable or not included in the general-audience catalogue."
     : undefined);
