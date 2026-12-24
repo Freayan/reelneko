@@ -138,6 +138,7 @@ function Watch() {
     let hls: Hls | undefined, failed = false;
     const params = new URLSearchParams({ url: active.url, referer: active.referer });
     if (active.origin) params.set("origin", active.origin);
+    if (active.playlistKey) params.set("playlist_key", active.playlistKey);
     const proxiedUrl = "/api/proxy?" + params.toString();
     const fail = (reason: string) => {
       if (failed) return;
@@ -148,7 +149,7 @@ function Watch() {
     const onNativeError = () => fail("the selected source could not be loaded.");
     video.addEventListener("error", onNativeError);
     setLoading(true); setError("");
-    if (active.url.toLowerCase().includes(".m3u8") && Hls.isSupported()) {
+    if ((active.type === "hls" || active.url.toLowerCase().includes(".m3u8")) && Hls.isSupported()) {
       hls = new Hls({ enableWorker: true, lowLatencyMode: false });
       hls.on(Hls.Events.ERROR, (_event, data) => {
         if (!data.fatal) return;
