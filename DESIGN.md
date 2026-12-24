@@ -15,3 +15,7 @@ Not copied: backend, Android logic, images or branding. The nav motion (stretch 
 ## Planned, hidden for now
 
 A Community tab (Reddit-like discussion and chat) may take the old Catalogue slot. It needs accounts, storage and moderation, so it waits for the backend decision.
+
+## Data
+
+Titles and artwork come from the AniList public API (`src/anilist.ts`), read-only with no login. Player, accounts and saved lists are still not connected.

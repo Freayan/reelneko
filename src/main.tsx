@@ -2,12 +2,16 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } fr
 import { createRoot } from "react-dom/client";
 import { HashRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Bookmark, Check, ChevronLeft, House, RotateCcw, RotateCw, ChevronRight, Pause, Play, Plus, Search, Settings, SlidersHorizontal } from "lucide-react";
-import { anime, type Anime } from "./data";
+import { HOME, SEARCH, seen, toAnime, useAniList, useTitle, type Anime, type Pages } from "./anilist";
 import "./styles.css";
 
 type List = { saved: string[]; toggle: (id: string) => void };
 const tabs = [["/", "Home", House], ["/search", "Search", Search], ["/watchlist", "My list", Bookmark], ["/settings", "Settings", Settings]] as const;
-const hue = (a: Anime) => ({ "--h": a.hue }) as CSSProperties;
+const art = (a: Anime) => ({ backgroundImage: `url("${a.cover}")`, backgroundColor: a.color });
+const GENRES = ["All", "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror", "Mecha", "Music", "Mystery", "Psychological", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural", "Thriller"];
+const Status = ({ error, retry }: { error?: string; retry: () => void }) => error
+  ? <div className="empty"><p>{error}</p><button className="btn soft" onClick={retry}>Try again</button></div>
+  : <div className="grid" aria-label="Loading">{[0, 1, 2, 3, 4, 5].map(i => <div key={i} className="card"><div className="art loading" /></div>)}</div>;
 
 // Adapted from MeguPhone/BitChord FloatingBottomBar.kt (GPL-3.0), modified 2026-12-24.
 function Nav() {
@@ -44,29 +48,36 @@ function Nav() {
     {tabs.map(([to, label, Icon], n) => <Link key={to} to={to} draggable={false} aria-current={n === i ? "page" : undefined} onClick={() => { if (n === i) scrollTo({ top: 0, behavior: "smooth" }); else navigator.vibrate?.(8); }}><Icon size={26} />{label}</Link>)}
   </nav>;
 }
-const Card = ({ a }: { a: Anime }) => <Link className="card" to={`/anime/${a.id}`}><div className="art" style={hue(a)} /><b>{a.title}</b><small>{a.genre}, {a.year}</small></Link>;
+const Card = ({ a }: { a: Anime }) => <Link className="card" to={`/anime/${a.id}`}><div className="art" style={art(a)} /><b>{a.title}</b><small>{[a.genres[0], a.year].filter(Boolean).join(", ")}</small></Link>;
 const Grid = ({ items, empty }: { items: Anime[]; empty: string }) => items.length ? <div className="grid">{items.map(a => <Card key={a.id} a={a} />)}</div> : <p className="empty">{empty}</p>;
 const Shelf = ({ title, items }: { title: string; items: Anime[] }) => <section><h2>{title}</h2><div className="shelf">{items.map(a => <Card key={a.id} a={a} />)}</div></section>;
 const Save = ({ id, saved, toggle }: List & { id: string }) => <button className="btn soft" aria-pressed={saved.includes(id)} onClick={() => toggle(id)}>{saved.includes(id) ? <Check size={18} /> : <Plus size={18} />}{saved.includes(id) ? "In my list" : "Add to list"}</button>;
 
 function Home(list: List) {
-  const f = anime[0];
+  const now = new Date();
+  const r = useAniList<Pages>(HOME, { season: ["WINTER", "SPRING", "SUMMER", "FALL"][Math.floor(now.getMonth() / 3)], year: now.getFullYear() });
+  if (!r.data) return <><header><h1>ReelNeko</h1></header><Status {...r} /></>;
+  const [trending, season, top] = [r.data.trending, r.data.season, r.data.top].map(p => p.media.map(toAnime));
+  const f = trending[0];
   return <>
     <header><h1>ReelNeko</h1></header>
-    <div className="hero art" style={hue(f)}><h2>{f.title}</h2><p>{f.genre}, {f.episodes} episodes</p><div className="row"><Link className="btn" to={`/watch/${f.id}/1`}><Play size={18} />Play</Link><Save id={f.id} {...list} /></div></div>
-    <Shelf title="Trending now" items={anime.slice(1)} />
-    <Shelf title="New this season" items={anime.filter(a => a.year === 2026)} />
+    {f && <div className="hero art" style={art(f)}><h2>{f.title}</h2><p>{f.genres.slice(0, 2).join(", ")}</p><div className="row"><Link className="btn" to={`/anime/${f.id}`}><Play size={18} />Watch</Link><Save id={f.id} {...list} /></div></div>}
+    <Shelf title="Trending now" items={trending.slice(1)} />
+    <Shelf title="Popular this season" items={season} />
+    <Shelf title="Top rated" items={top} />
   </>;
 }
 function Browse() {
   const [q, setQ] = useState(""), [genre, setGenre] = useState("All"), [open, setOpen] = useState(false);
-  const items = anime.filter(a => (genre === "All" || a.genre === genre) && a.title.toLowerCase().includes(q.trim().toLowerCase()));
+  const [term, setTerm] = useState("");
+  useEffect(() => { const t = setTimeout(() => setTerm(q.trim()), 400); return () => clearTimeout(t); }, [q]);
+  const r = useAniList<Pages>(SEARCH, { q: term || undefined, genre: genre === "All" ? undefined : genre, sort: term ? "SEARCH_MATCH" : "POPULARITY_DESC" });
   return <>
     <header><h1>Search</h1><button className="round" aria-label="Filter by genre" onClick={() => setOpen(true)}><SlidersHorizontal size={20} /></button></header>
     <input type="search" aria-label="Search titles" placeholder="Search titles" value={q} onChange={e => setQ(e.target.value)} />
     {genre !== "All" && <h2>{genre}</h2>}
-    <Grid items={items} empty="No titles match. Try another name or genre." />
-    {open && <dialog ref={d => { if (d && !d.open) d.showModal(); }} onClose={() => setOpen(false)} onClick={() => setOpen(false)}><div className="sheet"><h2>Genre</h2>{["All", ...new Set(anime.map(a => a.genre))].map(g => <button key={g} className="item" onClick={() => setGenre(g)}>{g}{g === genre && <Check size={18} />}</button>)}</div></dialog>}
+    {r.data ? <Grid items={r.data.results.media.map(toAnime)} empty="No titles match. Try another name or genre." /> : <Status {...r} />}
+    {open && <dialog ref={d => { if (d && !d.open) d.showModal(); }} onClose={() => setOpen(false)} onClick={() => setOpen(false)}><div className="sheet"><h2>Genre</h2>{GENRES.map(g => <button key={g} className="item" onClick={() => setGenre(g)}>{g}{g === genre && <Check size={18} />}</button>)}</div></dialog>}
   </>;
 }
 function Back() { const go = useNavigate(); return <button className="round back" aria-label="Back" onClick={() => go(-1)}><ChevronLeft /></button>; }
@@ -76,27 +87,30 @@ function Episode({ a, n, saved, toggle }: List & { a: Anime; n: number }) {
   return <Link to={`/watch/${a.id}/${n}`} className={saved.includes(key) ? "seen" : ""} draggable={false}
     onPointerDown={() => { held.current = false; timer.current = window.setTimeout(() => { held.current = true; toggle(key); }, 500); }}
     onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={e => e.preventDefault()}
-    onClick={e => { if (held.current) e.preventDefault(); }}><div className="art" style={hue(a)} /><b>Episode {n}</b>{saved.includes(key) && <Check size={16} aria-label="Watched" />}</Link>;
+    onClick={e => { if (held.current) e.preventDefault(); }}><div className="art" style={art(a)} /><b>Episode {n}</b>{saved.includes(key) && <Check size={16} aria-label="Watched" />}</Link>;
 }
 function Detail(list: List) {
-  const { id } = useParams(), a = anime.find(x => x.id === id);
-  if (!a) return <p className="empty">Title not found.</p>;
+  const { id = "" } = useParams(), { a, error, retry } = useTitle(id), [more, setMore] = useState(false), [from, setFrom] = useState(0);
+  if (!a) return <><Back /><Status error={error} retry={retry} /></>;
   return <>
-    <div className="backdrop art" style={hue(a)}><Back /><h1>{a.title}</h1><p>{a.genre}, {a.year}, {a.episodes} episodes</p></div>
-    <div className="row"><Link className="btn" to={`/watch/${a.id}/1`}><Play size={18} />Play</Link><Save id={a.id} {...list} /></div>
-    <p className="about">Placeholder synopsis.</p>
+    <div className="backdrop art" style={art(a)}><Back /><h1>{a.title}</h1><p>{[a.year, a.episodes && `${a.episodes} episodes`, a.score && `★ ${(a.score / 10).toFixed(1)}`].filter(Boolean).join(", ")}</p></div>
+    <div className="row">{a.episodes > 0 && <Link className="btn" to={`/watch/${a.id}/1`}><Play size={18} />Play</Link>}<Save id={a.id} {...list} /></div>
+    <p className="genre">{a.genres.join(", ")}</p>
+    <button className={more ? "about open" : "about"} aria-expanded={more} onClick={() => setMore(!more)}>{a.about}</button>
     <h2>Episodes</h2>
-    <div className="episodes">{Array.from({ length: a.episodes }, (_, n) => <Episode key={n} a={a} n={n + 1} {...list} />)}</div>
+    {a.episodes > 50 && <div className="ranges">{Array.from({ length: Math.ceil(a.episodes / 50) }, (_, i) => <button key={i} className="btn soft" aria-pressed={i * 50 === from} onClick={() => setFrom(i * 50)}>{i * 50 + 1}–{Math.min(a.episodes, (i + 1) * 50)}</button>)}</div>}
+    {a.episodes ? <div className="episodes">{Array.from({ length: Math.min(50, a.episodes - from) }, (_, n) => <Episode key={from + n} a={a} n={from + n + 1} {...list} />)}</div> : <p>No episodes out yet.</p>}
   </>;
 }
 function Watch() {
-  const { id, ep } = useParams(), a = anime.find(x => x.id === id) ?? anime[0];
+  const { id = "", ep } = useParams(), { a, error, retry } = useTitle(id);
   const [playing, setPlaying] = useState(false), [at, setAt] = useState(0), len = 1440;
   const time = (t: number) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
   const skip = (d: number) => setAt(t => Math.max(0, Math.min(len, t + d)));
+  if (!a) return <><Back /><Status error={error} retry={retry} /></>;
   return <>
     <Back />
-    <div className="player art" style={hue(a)}>
+    <div className="player art" style={art(a)}>
       <span className="badge">Preview</span>
       <div className="controls">
         <button className="round" aria-label="Back 10 seconds" onClick={() => skip(-10)}><RotateCcw size={20} /></button>
@@ -118,7 +132,7 @@ function Prefs() {
       <div className="li">Dark mode<button role="switch" aria-label="Dark mode" aria-checked={dark} className="switch" onClick={() => { const t = dark ? "light" : "dark"; root.dataset.theme = t; setTheme(t); }} /></div>
       <div className="li">Accent colour<span className="dots">{[["Pink", "#ff5c8a"], ["Red", "#fa2d48"], ["Violet", "#8b6cff"]].map(([name, c]) => <button key={c} aria-label={name} aria-pressed={c === accent} style={{ background: c }} onClick={() => { root.style.setProperty("--accent", c); setAccent(c); }} />)}</span></div>
     </div>
-    <h2>About</h2><div className="group"><a className="li" href="https://github.com/Freayan/reelneko">Source code (GPL-3.0)<ChevronRight size={18} /></a></div></>;
+    <h2>About</h2><div className="group"><a className="li" href="https://anilist.co">Anime data from AniList<ChevronRight size={18} /></a><a className="li" href="https://github.com/Freayan/reelneko">Source code (GPL-3.0)<ChevronRight size={18} /></a></div></>;
 }
 function App() {
   const [saved, setSaved] = useState<string[]>([]);
@@ -134,7 +148,7 @@ function App() {
     <Route path="/search" element={<Browse />} />
     <Route path="/anime/:id" element={<Detail {...list} />} />
     <Route path="/watch/:id/:ep" element={<Watch />} />
-    <Route path="/watchlist" element={<><header><h1>My list</h1></header><Grid items={anime.filter(a => saved.includes(a.id))} empty="Nothing saved yet. Add a title from its page." /></>} />
+    <Route path="/watchlist" element={<><header><h1>My list</h1></header><Grid items={saved.flatMap(id => seen.get(id) ?? [])} empty="Nothing saved yet. Add a title from its page." /></>} />
     <Route path="/settings" element={<Prefs />} />
     <Route path="*" element={<p className="empty">Page not found.</p>} />
   </Routes></main><Nav /></>;
