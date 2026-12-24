@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ReelNeko player</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #000; color: #fff; font: 14px system-ui, sans-serif; }
+  video { flex: 1; min-height: 0; width: 100%; background: #000; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; }
+  select, button { font: inherit; padding: 6px 12px; border: 0; border-radius: 99px; background: #1c1c1e; color: #fff; }
+  p { margin: 0; padding: 0 10px 8px; color: #ff5c8a; }
+  p:empty { display: none; }
+</style>
+</head>
+<body>
+<video id="v" controls playsinline crossorigin="anonymous"></video>
+<div class="row">
+  <select id="lang" aria-label="Sub or dub"><option value="sub">Sub</option><option value="dub">Dub</option></select>
+  <select id="server" aria-label="Server"></select>
+  <button id="skip" hidden>Skip intro</button>
+  <button id="retry">Try again</button>
+</div>
+<p id="msg" role="status"></p>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.15/dist/hls.min.js"></script>
+<script>
+// Usage: /embed.html?id=<AniList ID>&ep=1  (anikoto route only; add &lang=dub for dub)
+// The API must allow https://reelneko.pages.dev (CORS), or the browser blocks it.
+const API = "https://meguanime.com";
+
+const q = new URLSearchParams(location.search);
+const id = encodeURIComponent(q.get("id") || ""), ep = encodeURIComponent(q.get("ep") || "1");
+const $ = s => document.querySelector(s);
+const v = $("#v"), sel = $("#server"), msg = $("#msg"), skip = $("#skip");
+let servers = [], current = null, hls = null, pos = 0;
+const lang = $("#lang");
+lang.value = q.get("lang") === "dub" ? "dub" : "sub";
+
+// Like the TV app: up to 6 retries, starting 500 ms apart.
+const retry = { maxNumRetry: 6, retryDelayMs: 500, maxRetryDelayMs: 4000 };
+const policy = { default: { maxTimeToFirstByteMs: 15000, maxLoadTimeMs: 60000,
+                            timeoutRetry: retry, errorRetry: retry } };
+
+function parse(data) {
+  const list = (data.providers || []).map((p, i) => ({ ...p, label: p.label || p.id || `Server ${i + 1}` }));
+  if (!list.length && data.source) list.push({ ...data, label: data.server || "Default" });
+  return list.filter(s => /^https?:/.test(s.source || ""));
+}
+
+async function load(at = 0) {
+  msg.textContent = "Loading…";
+  hls?.destroy(); // stop the old video while the new list loads
+  hls = null;
+  current = null;
+  v.removeAttribute("src");
+  v.load();
+  servers = [];
+  let why = "no servers";
+  try {
+    const r = await fetch(`${API}/api/anikoto?al=${id}&ep=${ep}&lang=${lang.value}`,
+      { cache: "no-cache", signal: AbortSignal.timeout(20000) });
+    if (r.ok) servers = parse(await r.json());
+    else why = "HTTP " + r.status;
+  } catch (e) {
+    // A TypeError from fetch means the browser got no readable answer: CORS or network.
+    why = e instanceof TypeError ? "blocked by CORS or the server is unreachable" : e.message;
+  }
+  sel.replaceChildren(...servers.map((s, i) => new Option(s.label, i)));
+  if (servers.length) play(0, at);
+  else msg.textContent = `No stream found (${why}).`;
+}
+
+function play(i, at = 0) {
+  current = servers[i];
+  sel.value = i;
+  msg.textContent = "";
+  hls?.destroy();
+  hls = null;
+
+  v.replaceChildren(...(current.tracks || [])
+    .filter(t => t.file && /subtitles|captions/i.test(t.kind || "subtitles") && !/thumbnails/i.test(t.file))
+    .map(t => Object.assign(document.createElement("track"),
+      { kind: "subtitles", label: t.label || "Subtitles", src: t.file, default: !!t.default })));
+
+  const url = current.source;
+  if (!/\.mp4/i.test(url) && window.Hls?.isSupported()) {
+    hls = new Hls({ startPosition: at || -1, manifestLoadPolicy: policy,
+                    playlistLoadPolicy: policy, fragLoadPolicy: policy });
+    hls.on(Hls.Events.ERROR, (_, d) => {
+      if (d.fatal) next(d.details + (d.response?.code ? " HTTP " + d.response.code : ""));
+    });
+    hls.loadSource(url);
+    hls.attachMedia(v);
+  } else {
+    v.src = url; // MP4, or Safari's built-in HLS
+    if (at) v.addEventListener("loadedmetadata", () => { v.currentTime = at; }, { once: true });
+  }
+  v.play().catch(() => {}); // autoplay may be blocked; the play button still works
+}
+
+function next(why) {
+  const i = servers.indexOf(current) + 1;
+  if (i < servers.length) play(i, pos);
+  else msg.textContent = `Playback failed (${why}).`;
+}
+
+v.addEventListener("error", () => { if (!hls && current) next("video error"); });
+v.addEventListener("timeupdate", () => {
+  if (v.currentTime > 0) pos = v.currentTime;
+  const s = current?.intro;
+  skip.hidden = !(s && v.currentTime >= s.start && v.currentTime < s.end);
+});
+skip.onclick = () => { v.currentTime = current.intro.end; };
+sel.onchange = () => play(Number(sel.value), pos);
+lang.onchange = () => load(pos);
+$("#retry").onclick = () => load(pos);
+
+if (id) load();
+else msg.textContent = "Add ?id=ANILIST_ID&ep=1 to the address.";
+</script>
+</body>
+</html>
