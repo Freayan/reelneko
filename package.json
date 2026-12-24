@@ -10,7 +10,6 @@
     "typecheck": "tsc -b --pretty"
   },
   "dependencies": {
-    "hls.js": "^1.5.18",
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { HashRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Bookmark, Check, ChevronLeft, House, ChevronRight, Play, Plus, Search, Settings, SlidersHorizontal } from "lucide-react";
+import { Bookmark, Check, ChevronLeft, House, ChevronRight, Plus, Search, Settings, SlidersHorizontal } from "lucide-react";
 import { HOME, SEARCH, seen, toAnime, useAniList, useTitle, type Anime, type Pages } from "./anilist";
-import Player from "./Player";
 import "./styles.css";
 
 type List = { saved: string[]; toggle: (id: string) => void };
@@ -40,7 +39,6 @@ function Nav() {
   }, [target]);
   const at = (e: PointerEvent<HTMLElement>) => Math.max(0, Math.min(tabs.length - 1, i + (e.clientX - start.current!.x) / ((e.currentTarget.clientWidth - 8) / tabs.length)));
   const end = () => { start.current = null; setDrag(null); };
-  if (pathname.startsWith("/watch")) return null;
   return <nav aria-label="Main"
     onPointerDown={e => { if (i >= 0) start.current = { x: e.clientX, moved: false }; }}
     onPointerMove={e => { const s = start.current; if (!s || !e.buttons || (!s.moved && Math.abs(e.clientX - s.x) < 8)) return; if (!s.moved) e.currentTarget.setPointerCapture(e.pointerId); s.moved = true; setDrag(at(e)); }}
@@ -62,7 +60,7 @@ function Home(list: List) {
   const f = trending[0];
   return <>
     <header><h1>ReelNeko</h1></header>
-    {f && <div className="hero art" style={art(f)}><h2>{f.title}</h2><p>{f.genres.slice(0, 2).join(", ")}</p><div className="row"><Link className="btn" to={`/anime/${f.id}`}><Play size={18} />Watch</Link><Save id={f.id} {...list} /></div></div>}
+    {f && <div className="hero art" style={art(f)}><h2>{f.title}</h2><p>{f.genres.slice(0, 2).join(", ")}</p><div className="row"><Link className="btn" to={`/anime/${f.id}`}>View details</Link><Save id={f.id} {...list} /></div></div>}
     <Shelf title="Trending now" items={trending.slice(1)} />
     <Shelf title="Popular this season" items={season} />
     <Shelf title="Top rated" items={top} />
@@ -84,33 +82,28 @@ function Browse() {
 function Back() { const go = useNavigate(); return <button className="round back" aria-label="Back" onClick={() => go(-1)}><ChevronLeft /></button>; }
 // Layout and press-and-hold "watched" follow MeguPhone AnimeDetailPage.kt (GPL-3.0).
 function Episode({ a, n, saved, toggle }: List & { a: Anime; n: number }) {
-  const key = `${a.id}:${n}`, timer = useRef(0), held = useRef(false), stop = () => clearTimeout(timer.current);
-  return <Link to={`/watch/${a.id}/${n}`} className={saved.includes(key) ? "seen" : ""} draggable={false}
-    onPointerDown={() => { held.current = false; timer.current = window.setTimeout(() => { held.current = true; toggle(key); }, 500); }}
-    onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={e => e.preventDefault()}
-    onClick={e => { if (held.current) e.preventDefault(); }}><div className="art" style={art(a)} /><b>Episode {n}</b>{saved.includes(key) && <Check size={16} aria-label="Watched" />}</Link>;
+  const key = `${a.id}:${n}`, watched = saved.includes(key);
+  return <div className={`episode ${watched ? "seen" : ""}`}>
+    <div className="art" style={art(a)} />
+    <b>Episode {n}</b>
+    <button type="button" className="episode-toggle" aria-pressed={watched}
+      aria-label={watched ? `Mark episode ${n} unwatched` : `Mark episode ${n} watched`}
+      onClick={() => toggle(key)}>
+      {watched ? <Check size={16} /> : "Mark watched"}
+    </button>
+  </div>;
 }
 function Detail(list: List) {
   const { id = "" } = useParams(), { a, error, retry } = useTitle(id), [more, setMore] = useState(false), [from, setFrom] = useState(0);
   if (!a) return <><Back /><Status error={error} retry={retry} /></>;
   return <>
     <div className="backdrop art" style={art(a)}><Back /><h1>{a.title}</h1><p>{[a.year, a.episodes && `${a.episodes} episodes`, a.score && `★ ${(a.score / 10).toFixed(1)}`].filter(Boolean).join(", ")}</p></div>
-    <div className="row">{a.episodes > 0 && <Link className="btn" to={`/watch/${a.id}/1`}><Play size={18} />Play</Link>}<Save id={a.id} {...list} /></div>
+    <div className="row"><Save id={a.id} {...list} /></div>
     <p className="genre">{a.genres.join(", ")}</p>
     <button className={more ? "about open" : "about"} aria-expanded={more} onClick={() => setMore(!more)}>{a.about}</button>
     <h2>Episodes</h2>
     {a.episodes > 50 && <div className="ranges">{Array.from({ length: Math.ceil(a.episodes / 50) }, (_, i) => <button key={i} className="btn soft" aria-pressed={i * 50 === from} onClick={() => setFrom(i * 50)}>{i * 50 + 1}–{Math.min(a.episodes, (i + 1) * 50)}</button>)}</div>}
     {a.episodes ? <div className="episodes">{Array.from({ length: Math.min(50, a.episodes - from) }, (_, n) => <Episode key={from + n} a={a} n={from + n + 1} {...list} />)}</div> : <p>No episodes out yet.</p>}
-  </>;
-}
-function Watch() {
-  const { id = "", ep = "1" } = useParams(), { a, error, retry } = useTitle(id);
-  if (!a) return <><Back /><Status error={error} retry={retry} /></>;
-  return <>
-    <Back />
-    <Player key={`${id}:${ep}`} id={id} ep={ep} />
-    <h2>{a.title}, episode {ep}</h2>
-    {Number(ep) < a.episodes && <Link className="btn soft" to={`/watch/${a.id}/${Number(ep) + 1}`}>Next episode</Link>}
   </>;
 }
 function Prefs() {
@@ -137,7 +130,6 @@ function App() {
     <Route path="/" element={<Home {...list} />} />
     <Route path="/search" element={<Browse />} />
     <Route path="/anime/:id" element={<Detail {...list} />} />
-    <Route path="/watch/:id/:ep" element={<Watch />} />
     <Route path="/watchlist" element={<><header><h1>My list</h1></header><Grid items={saved.flatMap(id => seen.get(id) ?? [])} empty="Nothing saved yet. Add a title from its page." /></>} />
     <Route path="/settings" element={<Prefs />} />
     <Route path="*" element={<p className="empty">Page not found.</p>} />

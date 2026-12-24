@@ -18,4 +18,4 @@ A Community tab (Reddit-like discussion and chat) may take the old Catalogue slo
 
 ## Data
 
-Titles and artwork come from the AniList public API (`src/anilist.ts`), read-only with no login. The watch page plays video with `src/Player.tsx`, which asks meguanime.com for streams. Accounts and saved lists are still not connected.
+Titles, artwork and episode metadata come from the AniList public API (`src/anilist.ts`), read-only with no login. ReelNeko is a catalogue and watchlist only; it does not host or serve video streams or playback. Accounts and saved lists are still not connected.
