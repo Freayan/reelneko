@@ -25,22 +25,23 @@ function isPrivateHost(hostname) {
   return false;
 }
 
-function proxyUrl(reference, targetUrl, referer, origin, playlistKey) {
+function proxyUrl(reference, targetUrl, referer, origin, playlistKey, flixMode) {
   const resolved = new URL(reference, targetUrl);
   if (!["http:", "https:"].includes(resolved.protocol) || isPrivateHost(resolved.hostname)) return reference;
   const params = new URLSearchParams({ url: resolved.href, referer });
   if (origin) params.set("origin", origin);
   if (playlistKey) params.set("playlist_key", playlistKey);
+  if (flixMode) params.set("flix", "1");
   return "/api/proxy?" + params.toString();
 }
 
-function rewritePlaylist(text, targetUrl, referer, origin, playlistKey) {
+function rewritePlaylist(text, targetUrl, referer, origin, playlistKey, flixMode) {
   return text.split(/\r?\n/).map(line => {
     const trimmed = line.trim();
     if (!trimmed) return line;
-    if (!trimmed.startsWith("#")) return proxyUrl(trimmed, targetUrl, referer, origin, playlistKey);
+    if (!trimmed.startsWith("#")) return proxyUrl(trimmed, targetUrl, referer, origin, playlistKey, flixMode);
     return line.replace(/URI="([^"]+)"/g, (_match, uri) =>
-      'URI="' + proxyUrl(uri, targetUrl, referer, origin, playlistKey) + '"'
+      'URI="' + proxyUrl(uri, targetUrl, referer, origin, playlistKey, flixMode) + '"'
     );
   }).join("\n");
 }
@@ -121,6 +122,7 @@ export async function onRequest({ request }) {
   const suppliedOrigin = incoming.searchParams.get("origin");
   const referer = suppliedReferer || (suppliedOrigin ? suppliedOrigin.replace(/\/$/, "") + "/" : target.origin + "/");
   const playlistKey = incoming.searchParams.get("playlist_key") || "";
+  const flixMode = incoming.searchParams.get("flix") === "1";
   if (playlistKey.length > 512) return new Response("Invalid playlist key.", { status: 400, headers: cors });
 
   let origin = "";
@@ -188,7 +190,7 @@ export async function onRequest({ request }) {
 
   const body = await upstream.text();
   const decoded = playlistKey ? decodeFlixManifest(body, playlistKey) : body;
-  const rewritten = rewritePlaylist(decoded, target.href, referer, origin, playlistKey);
+  const rewritten = rewritePlaylist(decoded, target.href, referer, origin, playlistKey, flixMode);
   return new Response(rewritten, {
     status: upstream.status,
     headers: { ...cors, "Content-Type": "application/vnd.apple.mpegurl", "Cache-Control": "public, max-age=300" }
