@@ -114,7 +114,7 @@ function Watch() {
   const { animeId = "", episode = "1" } = useParams();
   const ep = Number(episode), validEpisode = Number.isInteger(ep) && ep > 0;
   const go = useNavigate(), videoRef = useRef<HTMLVideoElement>(null);
-  const { a } = useTitle(animeId);
+  const { a, error: titleError } = useTitle(animeId);
   const [audio, setAudio] = useState<"sub" | "dub">("sub");
   const [sources, setSources] = useState<ResolvedStream[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -126,11 +126,20 @@ function Watch() {
     let live = true;
     setLoading(true); setError(""); setSources([]); setActiveIndex(0);
     if (!validEpisode) { setLoading(false); setError("That episode number is invalid."); return; }
+    // AniList is queried with isAdult:false. Do not resolve streams until the
+    // title is confirmed as available in the general-audience catalogue.
+    if (!a) {
+      if (titleError) {
+        setLoading(false);
+        setError("This title is unavailable or not included in the general-audience catalogue.");
+      }
+      return;
+    }
     resolveEpisodeStream(animeId, ep, audio)
       .then(found => { if (live) { setSources(found); setActiveIndex(0); setLoading(false); } })
       .catch((err: Error) => { if (live) { setError(err.message || "No playable source was found."); setLoading(false); } });
     return () => { live = false; };
-  }, [animeId, ep, audio, retry, validEpisode]);
+  }, [animeId, ep, audio, retry, validEpisode, a, titleError]);
 
   useEffect(() => {
     const video = videoRef.current;
