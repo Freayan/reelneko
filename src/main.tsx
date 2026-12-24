@@ -187,7 +187,7 @@ function Watch() {
       <button className="btn soft" aria-pressed={audio === "dub"} onClick={() => setAudio("dub")}>Dub</button>
     </div>
     {sources.length > 1 && <div className="row source-row" aria-label="Streaming source">
-      {sources.map((source, index) => <button key={source.url} className="btn soft" aria-pressed={index === activeIndex} onClick={() => setActiveIndex(index)}>{source.provider ?? source.quality ?? "Source " + (index + 1)}</button>)}
+      {sources.map((source, index) => <button key={source.url} className="btn soft" aria-pressed={index === activeIndex} onClick={() => setActiveIndex(index)}>{source.provider ?? "Source " + (index + 1)}</button>)}
     </div>}
   </>;
 }
