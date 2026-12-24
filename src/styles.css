@@ -56,4 +56,4 @@ nav,.player,button{-webkit-user-select:none;user-select:none}
 .hero h2,.backdrop h1{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .genre{margin-top:16px}.about{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line;background:none;text-align:left;padding:0;margin-top:8px;color:var(--dim)}.about.open{display:block}
 .ranges{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px}.ranges .btn{flex:none}
-.embed{display:block;width:100%;aspect-ratio:16/9;min-height:300px;border:0;border-radius:16px;background:#000}
+.player video{display:block;width:100%;aspect-ratio:16/9;background:#000;border-radius:16px;margin-bottom:12px}
