@@ -59,10 +59,6 @@ function isPlayableUrl(value: string, type: unknown): value is string {
   }
 }
 
-function isProvider(value: string): value is Provider {
-  return (PROVIDERS as readonly string[]).includes(value);
-}
-
 function providerEpisodeData(value: unknown): JsonObject | null {
   const wrapper = asObject(value);
   if (!wrapper || wrapper.ok === false) return null;
