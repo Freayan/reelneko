@@ -167,7 +167,7 @@ export async function onRequest({ request }) {
   }
 
   if (!isPlaylist) {
-    const shouldUnwrap = Boolean(playlistKey) && !range && /\.(png|webp)(?:$|[?#])/i.test(target.href);
+    const shouldUnwrap = flixMode && !range && /\.(png|webp)(?:$|[?#])/i.test(target.href);
     if (shouldUnwrap) {
       const bytes = new Uint8Array(await upstream.arrayBuffer());
       const unwrapped = unwrapFlixImageSegment(bytes);
