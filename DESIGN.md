@@ -1,0 +1,13 @@
+# Design audit: MeguPhone (MeguPhone-modern) to ReelNeko
+
+| Reference (source file) | Web version |
+|---|---|
+| FloatingBottomBar.kt: pill, 19dp gutter, 4dp inset, 14% accent highlight | Floating nav with sliding pill; moves to top on desktop |
+| FrostedTopBar.kt, top and bottom fades | Blurred sticky header |
+| Theme: black / #0D0D0F / #1C1C1E, light #F7F7F9 | CSS tokens, dark and light |
+| Type: 34/30/22/20/16/14, tight tracking | Same scale in Space Grotesk + DM Sans |
+| PAGE_GUTTER 16dp, 2:3 posters, 10-12dp corners, 128dp shelf cards | Cards, shelves, grids |
+| AnimeDetailPage.kt: pill buttons, poster and episode list | Details and episodes |
+| Sheets and dialogs | Native dialog bottom sheet |
+
+Not copied: backend, Android logic, images or branding. The nav motion (stretch 0.16, squash 0.5, drag to switch), fades and details behaviour are adapted from MeguPhone, a GPL-3.0 fork of BitChord, so ReelNeko is GPL-3.0 too. See LICENSE and NOTICE.

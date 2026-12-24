@@ -1,0 +1,6 @@
+ReelNeko is free software under the GNU General Public License v3.0 (see LICENSE).
+
+Parts of the interface are adapted to React/CSS from MeguPhone
+(https://github.com/Freayan/megu-phone, branch MeguPhone-modern, commit 545ba04),
+a modified version of BitChord (https://github.com/kushagrasinghx/bitchord), GPL-3.0.
+Modified 24 December 2026. Copyright in adapted parts stays with their authors.
