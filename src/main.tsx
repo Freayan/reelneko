@@ -270,7 +270,7 @@ function Watch() {
         <video ref={videoRef} controls playsInline autoPlay={autoplay}
           onPlaying={() => setLoading(false)} onCanPlay={onCanPlay} onEnded={onEnded} />
         {loading && <div className="player-loading" role="status"><span className="player-spinner" /><b>Finding a playable source…</b><small>This can take a moment.</small></div>}
-        {!loading && error && <div className="player-error" role="alert"><b>Playback unavailable</b><span>{error}</span></div>}
+        {!loading && error && <div className="player-error" role="alert"><b>Playback unavailable</b><span>{error}</span><button className="watch-retry" onClick={() => setRetry(value => value + 1)}>Try again</button></div>}
       </div>
     </section>
 
