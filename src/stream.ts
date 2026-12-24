@@ -10,6 +10,7 @@ export type ResolvedStream = {
   provider: string;
   type: "hls" | "mp4";
   playlistKey?: string;
+  flixCloud?: boolean;
   subtitles?: unknown[];
 };
 
@@ -102,7 +103,7 @@ function normalize(data: unknown, fallbackProvider: Provider): ResolvedStream[] 
     if (typeValue === "embed" || typeValue === "dash" || typeValue === "mpd") continue;
 
     const headers = asObject(item.headers) ?? {};
-    const rawUrl = [item.url, item.streamUrl, item.stream_url, item.file, item.src, item.link, item.source]
+    const rawUrl = [item.url, item.streamUrl, ...(Array.isArray(item.streams) ? [] : [item.stream_url]), item.file, item.src, item.link, item.source]
       .find((value): value is string => typeof value === "string" && value.trim().length > 0);
     if (!rawUrl || !isPlayableUrl(rawUrl, typeValue)) continue;
 
@@ -132,6 +133,7 @@ function normalize(data: unknown, fallbackProvider: Provider): ResolvedStream[] 
         type,
         ...(qualityValue !== undefined ? { quality: String(qualityValue) } : {}),
         ...(key ? { playlistKey: key } : {}),
+        ...(fallbackProvider === "reanime" ? { flixCloud: true } : {}),
         ...(Array.isArray(item.subtitles) ? { subtitles: item.subtitles } : {}),
       });
     } catch {
