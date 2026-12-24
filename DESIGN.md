@@ -18,4 +18,4 @@ A Community tab (Reddit-like discussion and chat) may take the old Catalogue slo
 
 ## Data
 
-Titles and artwork come from the AniList public API (`src/anilist.ts`), read-only with no login. Player, accounts and saved lists are still not connected.
+Titles and artwork come from the AniList public API (`src/anilist.ts`), read-only with no login. The player (`src/Player.tsx`) asks `meguanime.com/api/anikoto` for streams; that server must allow this site (CORS). Accounts and saved lists are still not connected.

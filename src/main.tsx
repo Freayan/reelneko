@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { HashRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Bookmark, Check, ChevronLeft, House, RotateCcw, RotateCw, ChevronRight, Pause, Play, Plus, Search, Settings, SlidersHorizontal } from "lucide-react";
+import { Bookmark, Check, ChevronLeft, House, ChevronRight, Play, Plus, Search, Settings, SlidersHorizontal } from "lucide-react";
 import { HOME, SEARCH, seen, toAnime, useAniList, useTitle, type Anime, type Pages } from "./anilist";
+import { Player } from "./Player";
 import "./styles.css";
 
 type List = { saved: string[]; toggle: (id: string) => void };
@@ -103,22 +104,11 @@ function Detail(list: List) {
   </>;
 }
 function Watch() {
-  const { id = "", ep } = useParams(), { a, error, retry } = useTitle(id);
-  const [playing, setPlaying] = useState(false), [at, setAt] = useState(0), len = 1440;
-  const time = (t: number) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
-  const skip = (d: number) => setAt(t => Math.max(0, Math.min(len, t + d)));
+  const { id = "", ep = "1" } = useParams(), { a, error, retry } = useTitle(id);
   if (!a) return <><Back /><Status error={error} retry={retry} /></>;
   return <>
     <Back />
-    <div className="player art" style={art(a)}>
-      <span className="badge">Preview</span>
-      <div className="controls">
-        <button className="round" aria-label="Back 10 seconds" onClick={() => skip(-10)}><RotateCcw size={20} /></button>
-        <button className="round big" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlaying(!playing)}>{playing ? <Pause /> : <Play />}</button>
-        <button className="round" aria-label="Forward 10 seconds" onClick={() => skip(10)}><RotateCw size={20} /></button>
-      </div>
-      <div className="seek"><span>{time(at)}</span><input type="range" aria-label="Seek" max={len} value={at} style={{ "--p": `${at / len * 100}%` } as CSSProperties} onChange={e => setAt(+e.target.value)} /><span>{time(len)}</span></div>
-    </div>
+    <Player key={`${a.id}:${ep}`} id={a.id} ep={ep} art={art(a)} />
     <h2>{a.title}, episode {ep}</h2>
     {Number(ep) < a.episodes && <Link className="btn soft" to={`/watch/${a.id}/${Number(ep) + 1}`}>Next episode</Link>}
   </>;
