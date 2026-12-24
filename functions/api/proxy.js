@@ -61,13 +61,15 @@ export async function onRequest({ request }) {
   const suppliedReferer = incoming.searchParams.get("referer");
   const suppliedOrigin = incoming.searchParams.get("origin");
   const referer = suppliedReferer || (suppliedOrigin ? suppliedOrigin.replace(/\/$/, "") + "/" : target.origin + "/");
-  let origin = suppliedOrigin || "";
+  let origin = "";
   try {
     const refererUrl = new URL(referer);
     if (!["http:", "https:"].includes(refererUrl.protocol)) throw new Error("Invalid referer");
-    if (!origin) origin = refererUrl.origin;
+    const originUrl = new URL(suppliedOrigin || refererUrl.origin);
+    if (!["http:", "https:"].includes(originUrl.protocol)) throw new Error("Invalid origin");
+    origin = originUrl.origin;
   } catch {
-    return new Response("Invalid referer URL.", { status: 400, headers: cors });
+    return new Response("Invalid referer or origin URL.", { status: 400, headers: cors });
   }
 
   const headers = new Headers({ Referer: referer, Origin: origin, "User-Agent": USER_AGENT });
@@ -79,6 +81,15 @@ export async function onRequest({ request }) {
     upstream = await fetch(target.href, { headers, redirect: "follow" });
   } catch {
     return new Response("Upstream host could not be reached.", { status: 502, headers: cors });
+  }
+
+  try {
+    const finalUrl = new URL(upstream.url || target.href);
+    if (!["http:", "https:"].includes(finalUrl.protocol) || isPrivateHost(finalUrl.hostname)) {
+      return new Response("Upstream redirect target is not allowed.", { status: 502, headers: cors });
+    }
+  } catch {
+    return new Response("Upstream redirect target is invalid.", { status: 502, headers: cors });
   }
 
   const contentType = upstream.headers.get("Content-Type") || "";
