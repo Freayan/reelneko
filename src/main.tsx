@@ -50,6 +50,9 @@ function Nav() {
   </nav>;
 }
 const Card = ({ a }: { a: Anime }) => <Link className="card" to={`/anime/${a.id}`}><div className="art" style={art(a)} /><b>{a.title}</b><small>{[a.genres[0], a.year].filter(Boolean).join(", ")}</small></Link>;
+const PlayLink = ({ a }: { a: Anime }) => a.episodes > 0
+  ? <Link className="btn" to={`/watch/${a.id}/1`} aria-label={`Play ${a.title}, episode 1`}><Play size={17} />Play</Link>
+  : null;
 const Grid = ({ items, empty }: { items: Anime[]; empty: string }) => items.length ? <div className="grid">{items.map(a => <Card key={a.id} a={a} />)}</div> : <p className="empty">{empty}</p>;
 const Shelf = ({ title, items }: { title: string; items: Anime[] }) => <section><h2>{title}</h2><div className="shelf">{items.map(a => <Card key={a.id} a={a} />)}</div></section>;
 const Save = ({ id, saved, toggle }: List & { id: string }) => <button className="btn soft" aria-pressed={saved.includes(id)} onClick={() => toggle(id)}>{saved.includes(id) ? <Check size={18} /> : <Plus size={18} />}{saved.includes(id) ? "In my list" : "Add to list"}</button>;
@@ -62,7 +65,7 @@ function Home(list: List) {
   const f = trending[0];
   return <>
     <header><h1>ReelNeko</h1></header>
-    {f && <div className="hero art" style={art(f)}><h2>{f.title}</h2><p>{f.genres.slice(0, 2).join(", ")}</p><div className="row"><Link className="btn" to={`/anime/${f.id}`}>View details</Link><Save id={f.id} {...list} /></div></div>}
+    {f && <div className="hero art" style={art(f)}><h2>{f.title}</h2><p>{f.genres.slice(0, 2).join(", ")}</p><div className="row"><PlayLink a={f} /><Link className="btn soft" to={`/anime/${f.id}`}>Details</Link><Save id={f.id} {...list} /></div></div>}
     <Shelf title="Trending now" items={trending.slice(1)} />
     <Shelf title="Popular this season" items={season} />
     <Shelf title="Top rated" items={top} />
@@ -102,7 +105,7 @@ function Detail(list: List) {
   if (!a) return <><Back /><Status error={error} retry={retry} /></>;
   return <>
     <div className="backdrop art" style={art(a)}><Back /><h1>{a.title}</h1><p>{[a.year, a.episodes && `${a.episodes} episodes`, a.score && `★ ${(a.score / 10).toFixed(1)}`].filter(Boolean).join(", ")}</p></div>
-    <div className="row"><Save id={a.id} {...list} /></div>
+    <div className="row"><PlayLink a={a} /><Save id={a.id} {...list} /></div>
     <p className="genre">{a.genres.join(", ")}</p>
     <button className={more ? "about open" : "about"} aria-expanded={more} onClick={() => setMore(!more)}>{a.about}</button>
     <h2>Episodes</h2>
