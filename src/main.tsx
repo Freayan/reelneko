@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import Hls from "hls.js";
 import { createRoot } from "react-dom/client";
 import { HashRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Bookmark, Check, ChevronLeft, House, ChevronRight, Plus, Search, Settings, SlidersHorizontal } from "lucide-react";
+import { Bell, Bookmark, Check, ChevronLeft, ChevronRight, Copy, Download, Flag, Heart, House, ListVideo, Play, Plus, Search, Server, Settings, SkipForward, SlidersHorizontal, Users, Volume2, X } from "lucide-react";
 import { HOME, SEARCH, seen, toAnime, useAniList, useTitle, type Anime, type Pages } from "./anilist";
 import { resolveEpisodeStream, type ResolvedStream } from "./stream";
 import "./styles.css";
@@ -120,6 +120,14 @@ function Watch() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [loading, setLoading] = useState(true), [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [autoplay, setAutoplay] = useState(() => localStorage.getItem("reelneko:autoplay") !== "false");
+  const [autonext, setAutonext] = useState(() => localStorage.getItem("reelneko:autonext") !== "false");
+  const [liked, setLiked] = useState(() => localStorage.getItem("reelneko:liked:" + animeId + ":" + ep) === "true");
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState("Playback keeps buffering");
+  const [reportText, setReportText] = useState("");
+  const [reportStatus, setReportStatus] = useState("");
+  const [watchTogetherOpen, setWatchTogetherOpen] = useState(false);
   const active = sources[activeIndex];
 
   useEffect(() => {
@@ -141,15 +149,19 @@ function Watch() {
     return () => { live = false; };
   }, [animeId, ep, audio, retry, validEpisode, a, titleError]);
 
+  const proxiedUrlFor = (source: ResolvedStream) => {
+    const params = new URLSearchParams({ url: source.url, referer: source.referer });
+    if (source.origin) params.set("origin", source.origin);
+    if (source.playlistKey) params.set("playlist_key", source.playlistKey);
+    if (source.flixCloud) params.set("flix", "1");
+    return "/api/proxy?" + params.toString();
+  };
+
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !active) return;
     let hls: Hls | undefined, failed = false;
-    const params = new URLSearchParams({ url: active.url, referer: active.referer });
-    if (active.origin) params.set("origin", active.origin);
-    if (active.playlistKey) params.set("playlist_key", active.playlistKey);
-    if (active.flixCloud) params.set("flix", "1");
-    const proxiedUrl = "/api/proxy?" + params.toString();
+    const proxiedUrl = proxiedUrlFor(active);
     const fail = (reason: string) => {
       if (failed) return;
       failed = true;
@@ -181,28 +193,163 @@ function Watch() {
     };
   }, [active, activeIndex, sources]);
 
-  return <>
-    <Back />
-    <header className="watch-heading"><div><h1>{a?.title ?? "ReelNeko"}</h1><p>Episode {validEpisode ? ep : "—"}</p></div></header>
-    <div className="player-wrap">
-      <video ref={videoRef} controls autoPlay playsInline onPlaying={() => setLoading(false)} onCanPlay={() => setLoading(false)} />
-    </div>
-    {loading && <p className="empty" role="status">Finding a playable stream…</p>}
-    {error && <div className="empty" role="alert"><p>{error}</p><button className="btn soft" onClick={() => setRetry(value => value + 1)}>Retry</button></div>}
-    <div className="player-nav">
-      <button className="btn soft" disabled={!validEpisode || ep <= 1} onClick={() => go("/watch/" + animeId + "/" + (ep - 1))}>Previous</button>
-      <button className="btn soft" disabled={!validEpisode} onClick={() => go("/watch/" + animeId + "/" + (ep + 1))}>Next</button>
-    </div>
-    <div className="row source-row" aria-label="Audio language">
-      <button className="btn soft" aria-pressed={audio === "sub"} onClick={() => setAudio("sub")}>Sub</button>
-      <button className="btn soft" aria-pressed={audio === "dub"} onClick={() => setAudio("dub")}>Dub</button>
-    </div>
-    {sources.length > 1 && <div className="row source-row" aria-label="Streaming source">
-      {sources.map((source, index) => <button key={source.url} className="btn soft" aria-pressed={index === activeIndex} onClick={() => setActiveIndex(index)}>{source.provider ?? "Source " + (index + 1)}</button>)}
-    </div>}
-  </>;
-}
+  const updateAutoplay = () => {
+    const next = !autoplay;
+    setAutoplay(next);
+    localStorage.setItem("reelneko:autoplay", String(next));
+    if (next) void videoRef.current?.play().catch(() => {});
+  };
+  const updateAutonext = () => {
+    const next = !autonext;
+    setAutonext(next);
+    localStorage.setItem("reelneko:autonext", String(next));
+  };
+  const updateLiked = () => {
+    const next = !liked;
+    setLiked(next);
+    localStorage.setItem("reelneko:liked:" + animeId + ":" + ep, String(next));
+  };
+  const onCanPlay = () => {
+    setLoading(false);
+    if (autoplay) void videoRef.current?.play().catch(() => {});
+  };
+  const onEnded = () => {
+    if (autonext && a?.episodes && ep < a.episodes) go("/watch/" + animeId + "/" + (ep + 1));
+  };
+  const downloadUrl = active?.type === "mp4" ? proxiedUrlFor(active) : "";
+  const downloadName = (a?.title ?? "reelneko").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-episode-" + ep + ".mp4";
+  const createReport = () => {
+    const details = [
+      "ReelNeko playback report",
+      "Title: " + (a?.title ?? animeId),
+      "Episode: " + ep,
+      "Audio: " + audio.toUpperCase(),
+      "Source: " + (active?.provider ?? "No source selected"),
+      "Quality: " + (active?.quality ?? "Unknown"),
+      "Issue: " + reportReason,
+      "Error: " + (error || "No player error recorded"),
+      "Page: " + window.location.href
+    ].join("\n");
+    setReportText(details);
+    setReportStatus("Report details are ready. Copy them and send them through the site's support channel.");
+  };
+  const copyReport = async () => {
+    if (!reportText) return;
+    try {
+      await navigator.clipboard.writeText(reportText);
+      setReportStatus("Copied. Send the report details through the site's support channel.");
+    } catch {
+      setReportStatus("Clipboard access is unavailable here. Select and copy the report text below.");
+    }
+  };
 
+  const episodeChoices = [ep - 1, ep, ep + 1].filter(n => n >= 1 && (!a?.episodes || n <= a.episodes));
+
+  return <div className="watch-page">
+    <div className="watch-notice" role="note">
+      <Bell size={15} aria-hidden="true" />
+      <span>Having trouble? Report the current source before switching servers.</span>
+    </div>
+
+    <div className="watch-topbar">
+      <Back />
+      <div className="watch-brand">
+        <span className="watch-brand-mark" aria-hidden="true">R</span>
+        <span><b>ReelNeko</b><small>ANIME PLAYER</small></span>
+      </div>
+      <Link to="/search" className="watch-search" aria-label="Search anime"><Search size={19} /></Link>
+    </div>
+
+    <header className="watch-heading">
+      <div><h1>{a?.title ?? "ReelNeko"}</h1><p>{validEpisode ? "Episode " + ep : "Invalid episode"}</p></div>
+      <span className="watch-live-dot" title={active ? "Source selected" : "Waiting for source"} />
+    </header>
+
+    <section className="player-shell" aria-label="Episode video player">
+      <div className="player-wrap">
+        <video ref={videoRef} controls playsInline autoPlay={autoplay}
+          onPlaying={() => setLoading(false)} onCanPlay={onCanPlay} onEnded={onEnded} />
+        {loading && <div className="player-loading" role="status"><span className="player-spinner" /><b>Finding a playable source…</b><small>This can take a moment.</small></div>}
+        {!loading && error && <div className="player-error" role="alert"><b>Playback unavailable</b><span>{error}</span></div>}
+      </div>
+    </section>
+
+    <div className="watch-controls" role="toolbar" aria-label="Playback preferences">
+      <button className={autoplay ? "watch-ctrl active" : "watch-ctrl"} aria-pressed={autoplay} onClick={updateAutoplay}><Play size={15} />Autoplay</button>
+      <button className={autonext ? "watch-ctrl active" : "watch-ctrl"} aria-pressed={autonext} onClick={updateAutonext}><SkipForward size={15} />Autonext</button>
+      <button className="watch-ctrl unavailable" disabled title="The current stream API does not provide intro or outro timestamps."><ListVideo size={15} />Autoskip</button>
+      <span className="watch-control-divider" />
+      <button className={liked ? "watch-ctrl icon liked" : "watch-ctrl icon"} aria-label={liked ? "Unlike episode" : "Like episode"} aria-pressed={liked} onClick={updateLiked}><Heart size={17} /></button>
+      <button className="watch-ctrl icon" aria-label="Watch together information" onClick={() => setWatchTogetherOpen(true)}><Users size={17} /></button>
+    </div>
+
+    <section className="watch-card" aria-label="Episode details">
+      <div className="watch-card-head">
+        <div><span className="watch-eyebrow">NOW PLAYING</span><h2>{a?.title ?? "Episode details"}</h2><p>Episode {validEpisode ? ep : "—"}</p></div>
+        <span className="watch-source-indicator">{active ? "SOURCE READY" : loading ? "CONNECTING" : "OFFLINE"}</span>
+      </div>
+      <div className="watch-tags">
+        <span><Volume2 size={13} />{audio.toUpperCase()}</span>
+        <span><Server size={13} />{sources.length} available source{sources.length === 1 ? "" : "s"}</span>
+        {active?.quality && <span>{active.quality}</span>}
+      </div>
+
+      <div className="watch-selectors">
+        <label className="watch-field"><span>Audio</span>
+          <select value={audio} onChange={e => setAudio(e.target.value as "sub" | "dub")}>
+            <option value="sub">Sub</option><option value="dub">Dub</option>
+          </select>
+        </label>
+        <label className="watch-field"><span>Server</span>
+          <select value={String(activeIndex)} disabled={!sources.length} onChange={e => { setActiveIndex(Number(e.target.value)); setError(""); }}>
+            {sources.length ? sources.map((source, index) => <option key={source.url} value={String(index)}>{source.provider}{source.quality ? " · " + source.quality : ""}</option>) : <option value="0">No source available</option>}
+          </select>
+        </label>
+      </div>
+
+      <div className="watch-actions">
+        <button className="watch-action" onClick={() => { setReportOpen(true); setReportText(""); setReportStatus(""); }}><Flag size={15} />Report</button>
+        {downloadUrl
+          ? <a className="watch-action download" href={downloadUrl} download={downloadName}><Download size={15} />Download MP4</a>
+          : <button className="watch-action download disabled" disabled title="The current source is HLS or no playable source is selected."><Download size={15} />MP4 download only</button>}
+      </div>
+      {!downloadUrl && <p className="watch-hint">Offline download is only available for direct MP4 sources. HLS playlist downloads are not supported by this app yet.</p>}
+    </section>
+
+    <section className="watch-episodes" aria-label="Episode navigation">
+      <div className="watch-section-head"><span>EPISODES</span><div>
+        <button aria-label="Previous episode" disabled={!validEpisode || ep <= 1} onClick={() => go("/watch/" + animeId + "/" + (ep - 1))}><ChevronLeft size={17} /></button>
+        <button aria-label="Next episode" disabled={!validEpisode || !!(a?.episodes && ep >= a.episodes)} onClick={() => go("/watch/" + animeId + "/" + (ep + 1))}><ChevronRight size={17} /></button>
+      </div></div>
+      <div className="watch-episode-strip">
+        {episodeChoices.map(n => <button key={n} className={n === ep ? "watch-episode-chip current" : "watch-episode-chip"} aria-current={n === ep ? "step" : undefined} onClick={() => go("/watch/" + animeId + "/" + n)}>Episode {n}</button>)}
+      </div>
+    </section>
+
+    {reportOpen && <div className="watch-modal-backdrop" onClick={() => setReportOpen(false)}>
+      <section className="watch-modal" role="dialog" aria-modal="true" aria-labelledby="report-title" onClick={e => e.stopPropagation()}>
+        <button className="watch-modal-close" aria-label="Close report" onClick={() => setReportOpen(false)}><X size={18} /></button>
+        <h2 id="report-title">Report playback issue</h2>
+        <p>Choose the problem. ReelNeko will prepare diagnostic details; this build does not have a report-submission endpoint.</p>
+        <label className="watch-field"><span>Problem</span><select value={reportReason} onChange={e => setReportReason(e.target.value)}>
+          <option>Playback keeps buffering</option><option>Video does not start</option><option>Audio is missing</option><option>Subtitles are missing or incorrect</option><option>Wrong episode or language</option><option>Other playback issue</option>
+        </select></label>
+        <button className="watch-action download" onClick={createReport}><Flag size={15} />Prepare report details</button>
+        {reportText && <><textarea className="watch-report-text" readOnly value={reportText} rows={7} aria-label="Generated report details" /><button className="watch-action" onClick={() => void copyReport()}><Copy size={15} />Copy report details</button></>}
+        <p className="watch-hint" aria-live="polite">{reportStatus}</p>
+      </section>
+    </div>}
+
+    {watchTogetherOpen && <div className="watch-modal-backdrop" onClick={() => setWatchTogetherOpen(false)}>
+      <section className="watch-modal" role="dialog" aria-modal="true" aria-labelledby="together-title" onClick={e => e.stopPropagation()}>
+        <button className="watch-modal-close" aria-label="Close" onClick={() => setWatchTogetherOpen(false)}><X size={18} /></button>
+        <h2 id="together-title">Watch together</h2>
+        <p>Watch-party rooms, accounts and synchronized playback are not connected to ReelNeko yet.</p>
+        <button className="watch-action" onClick={() => setWatchTogetherOpen(false)}>Got it</button>
+      </section>
+    </div>}
+  </div>;
+}
 function Prefs() {
   const root = document.documentElement;
   const [theme, setTheme] = useState(root.dataset.theme ?? "dark"), [accent, setAccent] = useState(root.style.getPropertyValue("--accent") || "#ff5c8a");
