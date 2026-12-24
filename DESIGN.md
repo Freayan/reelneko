@@ -11,3 +11,7 @@
 | Sheets and dialogs | Native dialog bottom sheet |
 
 Not copied: backend, Android logic, images or branding. The nav motion (stretch 0.16, squash 0.5, drag to switch), fades and details behaviour are adapted from MeguPhone, a GPL-3.0 fork of BitChord, so ReelNeko is GPL-3.0 too. See LICENSE and NOTICE.
+
+## Planned, hidden for now
+
+A Community tab (Reddit-like discussion and chat) may take the old Catalogue slot. It needs accounts, storage and moderation, so it waits for the backend decision.
