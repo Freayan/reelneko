@@ -139,6 +139,7 @@ function Watch() {
     const params = new URLSearchParams({ url: active.url, referer: active.referer });
     if (active.origin) params.set("origin", active.origin);
     if (active.playlistKey) params.set("playlist_key", active.playlistKey);
+    if (active.flixCloud) params.set("flix", "1");
     const proxiedUrl = "/api/proxy?" + params.toString();
     const fail = (reason: string) => {
       if (failed) return;
