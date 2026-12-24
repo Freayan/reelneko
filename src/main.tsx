@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import { HashRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Bookmark, Check, ChevronLeft, House, ChevronRight, Play, Plus, Search, Settings, SlidersHorizontal } from "lucide-react";
 import { HOME, SEARCH, seen, toAnime, useAniList, useTitle, type Anime, type Pages } from "./anilist";
-import { Player } from "./Player";
 import "./styles.css";
 
 type List = { saved: string[]; toggle: (id: string) => void };
@@ -108,7 +107,8 @@ function Watch() {
   if (!a) return <><Back /><Status error={error} retry={retry} /></>;
   return <>
     <Back />
-    <Player key={`${a.id}:${ep}`} id={a.id} ep={ep} art={art(a)} />
+    {/* The player is a standalone page (public/embed.html) so it can be tested on its own. */}
+    <iframe key={`${id}:${ep}`} className="embed" title={`${a.title}, episode ${ep}`} src={`/embed.html?id=${encodeURIComponent(id)}&ep=${encodeURIComponent(ep)}`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />
     <h2>{a.title}, episode {ep}</h2>
     {Number(ep) < a.episodes && <Link className="btn soft" to={`/watch/${a.id}/${Number(ep) + 1}`}>Next episode</Link>}
   </>;
