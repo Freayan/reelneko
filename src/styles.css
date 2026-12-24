@@ -57,3 +57,17 @@ nav,button{-webkit-user-select:none;user-select:none}
 .genre{margin-top:16px}.about{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line;background:none;text-align:left;padding:0;margin-top:8px;color:var(--dim)}.about.open{display:block}
 .ranges{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px}.ranges .btn{flex:none}
 .episode-toggle{display:flex;align-items:center;justify-content:center;gap:4px;margin-left:auto;padding:8px 10px;border-radius:99px;background:var(--raised);color:var(--dim);font-size:12px;white-space:nowrap}.episode-toggle[aria-pressed=true]{color:var(--accent)}
+
+.player-wrap{width:100%;aspect-ratio:16/9;max-height:min(68vh,620px);margin:12px 0 16px;border-radius:16px;overflow:hidden;background:#000}
+.player-wrap video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
+.watch-heading{position:static;display:flex;align-items:flex-end;min-height:0;margin:8px 0 12px;padding:0}
+.watch-heading::before{display:none}
+.watch-heading h1{font-size:22px}
+.watch-heading p{margin-top:4px}
+.player-nav{display:flex;justify-content:space-between;gap:12px;margin:14px 0}
+.player-nav .btn:disabled{opacity:.35;cursor:not-allowed}
+.source-row{margin-top:8px}
+.source-row .btn[aria-pressed=true]{color:var(--accent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent)}
+.episode-link{display:flex;align-items:center;gap:12px;min-width:0;flex:1}
+.episode-link b{margin:0}
+.episodes .episode{min-width:0}

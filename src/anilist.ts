@@ -49,6 +49,10 @@ export function useAniList<T>(query: string | null, variables: object) {
 }
 export function useTitle(id: string) {
   const known = seen.get(id);
-  const r = useAniList<{ Media: Media }>(known ? null : TITLE, { id: Number(id) });
-  return { ...r, a: known ?? (r.data && toAnime(r.data.Media)) };
+  const r = useAniList<{ Media: Media | null }>(known ? null : TITLE, { id: Number(id) });
+  const a = known ?? (r.data?.Media ? toAnime(r.data.Media) : undefined);
+  const error = r.error ?? (r.data && !r.data.Media
+    ? "This title is unavailable or not included in the general-audience catalogue."
+    : undefined);
+  return { ...r, a, error };
 }

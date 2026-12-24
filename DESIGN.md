@@ -18,4 +18,4 @@ A Community tab (Reddit-like discussion and chat) may take the old Catalogue slo
 
 ## Data
 
-Titles, artwork and episode metadata come from the AniList public API (`src/anilist.ts`), read-only with no login. ReelNeko is a catalogue and watchlist only; it does not host or serve video streams or playback. Accounts and saved lists are still not connected.
+Titles, artwork and episode metadata come from the AniList public API (`src/anilist.ts`), read-only with no login. Episode playback resolves provider streams through the configurable Anivexa-compatible API (`src/stream.ts`) and relays HLS playlists and segments through a Cloudflare Pages Function at `/api/proxy`. Configure `VITE_ANIVEXA_API` for the resolver; its default is an explicit placeholder. Accounts and saved lists are still not connected.

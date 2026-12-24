@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import Hls from "hls.js";
 import { createRoot } from "react-dom/client";
 import { HashRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Bookmark, Check, ChevronLeft, House, ChevronRight, Plus, Search, Settings, SlidersHorizontal } from "lucide-react";
 import { HOME, SEARCH, seen, toAnime, useAniList, useTitle, type Anime, type Pages } from "./anilist";
+import { resolveEpisodeStream, type ResolvedStream } from "./stream";
 import "./styles.css";
 
 type List = { saved: string[]; toggle: (id: string) => void };
@@ -82,12 +84,14 @@ function Browse() {
 function Back() { const go = useNavigate(); return <button className="round back" aria-label="Back" onClick={() => go(-1)}><ChevronLeft /></button>; }
 // Layout and press-and-hold "watched" follow MeguPhone AnimeDetailPage.kt (GPL-3.0).
 function Episode({ a, n, saved, toggle }: List & { a: Anime; n: number }) {
-  const key = `${a.id}:${n}`, watched = saved.includes(key);
-  return <div className={`episode ${watched ? "seen" : ""}`}>
-    <div className="art" style={art(a)} />
-    <b>Episode {n}</b>
+  const key = a.id + ":" + n, watched = saved.includes(key);
+  return <div className={"episode " + (watched ? "seen" : "")}>
+    <Link className="episode-link" to={"/watch/" + a.id + "/" + n} aria-label={"Play episode " + n + " of " + a.title}>
+      <div className="art" style={art(a)} />
+      <b>Episode {n}</b>
+    </Link>
     <button type="button" className="episode-toggle" aria-pressed={watched}
-      aria-label={watched ? `Mark episode ${n} unwatched` : `Mark episode ${n} watched`}
+      aria-label={watched ? "Mark episode " + n + " unwatched" : "Mark episode " + n + " watched"}
       onClick={() => toggle(key)}>
       {watched ? <Check size={16} /> : "Mark watched"}
     </button>
@@ -106,6 +110,99 @@ function Detail(list: List) {
     {a.episodes ? <div className="episodes">{Array.from({ length: Math.min(50, a.episodes - from) }, (_, n) => <Episode key={from + n} a={a} n={from + n + 1} {...list} />)}</div> : <p>No episodes out yet.</p>}
   </>;
 }
+function Watch() {
+  const { animeId = "", episode = "1" } = useParams();
+  const ep = Number(episode), validEpisode = Number.isInteger(ep) && ep > 0;
+  const go = useNavigate(), videoRef = useRef<HTMLVideoElement>(null);
+  const { a, error: titleError } = useTitle(animeId);
+  const [audio, setAudio] = useState<"sub" | "dub">("sub");
+  const [sources, setSources] = useState<ResolvedStream[]>([]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [loading, setLoading] = useState(true), [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const active = sources[activeIndex];
+
+  useEffect(() => {
+    let live = true;
+    setLoading(true); setError(""); setSources([]); setActiveIndex(0);
+    if (!validEpisode) { setLoading(false); setError("That episode number is invalid."); return; }
+    // AniList is queried with isAdult:false. Do not resolve streams until the
+    // title is confirmed as available in the general-audience catalogue.
+    if (!a) {
+      if (titleError) {
+        setLoading(false);
+        setError("This title is unavailable or not included in the general-audience catalogue.");
+      }
+      return;
+    }
+    resolveEpisodeStream(animeId, ep, audio)
+      .then(found => { if (live) { setSources(found); setActiveIndex(0); setLoading(false); } })
+      .catch((err: Error) => { if (live) { setError(err.message || "No playable source was found."); setLoading(false); } });
+    return () => { live = false; };
+  }, [animeId, ep, audio, retry, validEpisode, a, titleError]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !active) return;
+    let hls: Hls | undefined, failed = false;
+    const params = new URLSearchParams({ url: active.url, referer: active.referer });
+    if (active.origin) params.set("origin", active.origin);
+    if (active.playlistKey) params.set("playlist_key", active.playlistKey);
+    if (active.flixCloud) params.set("flix", "1");
+    const proxiedUrl = "/api/proxy?" + params.toString();
+    const fail = (reason: string) => {
+      if (failed) return;
+      failed = true;
+      if (activeIndex + 1 < sources.length) setActiveIndex(index => index + 1);
+      else { setError("Playback failed: " + reason); setLoading(false); }
+    };
+    const onNativeError = () => fail("the selected source could not be loaded.");
+    video.addEventListener("error", onNativeError);
+    setLoading(true); setError("");
+    if ((active.type === "hls" || active.url.toLowerCase().includes(".m3u8")) && Hls.isSupported()) {
+      hls = new Hls({ enableWorker: true, lowLatencyMode: false });
+      hls.on(Hls.Events.ERROR, (_event, data) => {
+        if (!data.fatal) return;
+        hls?.destroy();
+        fail(data.response?.code ? "the source returned HTTP " + data.response.code + "." : "the stream is unavailable (" + data.details + ").");
+      });
+      hls.loadSource(proxiedUrl);
+      hls.attachMedia(video);
+    } else {
+      video.src = proxiedUrl;
+      video.load();
+    }
+    return () => {
+      video.removeEventListener("error", onNativeError);
+      hls?.destroy();
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    };
+  }, [active, activeIndex, sources]);
+
+  return <>
+    <Back />
+    <header className="watch-heading"><div><h1>{a?.title ?? "ReelNeko"}</h1><p>Episode {validEpisode ? ep : "—"}</p></div></header>
+    <div className="player-wrap">
+      <video ref={videoRef} controls autoPlay playsInline onPlaying={() => setLoading(false)} onCanPlay={() => setLoading(false)} />
+    </div>
+    {loading && <p className="empty" role="status">Finding a playable stream…</p>}
+    {error && <div className="empty" role="alert"><p>{error}</p><button className="btn soft" onClick={() => setRetry(value => value + 1)}>Retry</button></div>}
+    <div className="player-nav">
+      <button className="btn soft" disabled={!validEpisode || ep <= 1} onClick={() => go("/watch/" + animeId + "/" + (ep - 1))}>Previous</button>
+      <button className="btn soft" disabled={!validEpisode} onClick={() => go("/watch/" + animeId + "/" + (ep + 1))}>Next</button>
+    </div>
+    <div className="row source-row" aria-label="Audio language">
+      <button className="btn soft" aria-pressed={audio === "sub"} onClick={() => setAudio("sub")}>Sub</button>
+      <button className="btn soft" aria-pressed={audio === "dub"} onClick={() => setAudio("dub")}>Dub</button>
+    </div>
+    {sources.length > 1 && <div className="row source-row" aria-label="Streaming source">
+      {sources.map((source, index) => <button key={source.url} className="btn soft" aria-pressed={index === activeIndex} onClick={() => setActiveIndex(index)}>{source.provider ?? "Source " + (index + 1)}</button>)}
+    </div>}
+  </>;
+}
+
 function Prefs() {
   const root = document.documentElement;
   const [theme, setTheme] = useState(root.dataset.theme ?? "dark"), [accent, setAccent] = useState(root.style.getPropertyValue("--accent") || "#ff5c8a");
@@ -130,6 +227,7 @@ function App() {
     <Route path="/" element={<Home {...list} />} />
     <Route path="/search" element={<Browse />} />
     <Route path="/anime/:id" element={<Detail {...list} />} />
+    <Route path="/watch/:animeId/:episode" element={<Watch />} />
     <Route path="/watchlist" element={<><header><h1>My list</h1></header><Grid items={saved.flatMap(id => seen.get(id) ?? [])} empty="Nothing saved yet. Add a title from its page." /></>} />
     <Route path="/settings" element={<Prefs />} />
     <Route path="*" element={<p className="empty">Page not found.</p>} />
