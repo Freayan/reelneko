@@ -27,7 +27,6 @@ const PROVIDERS = [
   "animedunya",
   "animeonsen",
   "anipm",
-  "animeheaven",
   "mmani",
 ] as const;
 
