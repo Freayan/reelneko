@@ -61,17 +61,27 @@ function isPlayableUrl(value: string, type: unknown): value is string {
 }
 
 function providerEpisodeData(value: unknown): JsonObject | null {
-  const wrapper = asObject(value);
-  if (!wrapper || wrapper.ok === false) return null;
-  return asObject(wrapper.data) ?? wrapper;
+  const provider = asObject(value);
+  if (!provider || provider.ok === false || typeof provider.error === "string") {
+    return null;
+  }
+
+  const data = provider.ok === true
+    ? asObject(provider.data)
+    : provider;
+
+  if (!data || typeof data.error === "string") return null;
+  return data;
 }
 
 function hasRequestedEpisode(value: unknown, audio: "sub" | "dub", episode: number): boolean {
   const data = providerEpisodeData(value);
   if (!data) return false;
+
   const episodeGroups = asObject(data.episodes);
   const list = episodeGroups?.[audio];
-  if (!Array.isArray(list)) return true;
+  if (!Array.isArray(list)) return false;
+
   return list.some((entry) => {
     const item = asObject(entry);
     return item !== null && Number(item.number) === episode;
@@ -145,16 +155,37 @@ function normalize(data: unknown, fallbackProvider: Provider): ResolvedStream[] 
   return streams;
 }
 
-async function getJson(url: string): Promise<unknown | null> {
+async function getJson(url: string, timeoutMs = 30000): Promise<unknown> {
+  let response: Response;
   try {
-    const response = await fetch(url, {
+    response = await fetch(url, {
       headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!response.ok) return null;
-    return await response.json();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (error instanceof DOMException && error.name === "TimeoutError") {
+      throw new Error(`Request timed out after ${timeoutMs}ms: ${url}`);
+    }
+    throw new Error(`Network request failed: ${message}`);
+  }
+
+  const body = await response.text();
+  if (!response.ok) {
+    let detail = body.slice(0, 250);
+    try {
+      const parsed = JSON.parse(body) as JsonObject;
+      if (typeof parsed.error === "string") detail = parsed.error;
+    } catch {
+      // Preserve a short response excerpt when the body is not JSON.
+    }
+    throw new Error(`API returned HTTP ${response.status}: ${detail || response.statusText}`);
+  }
+
+  try {
+    return JSON.parse(body) as unknown;
   } catch {
-    return null;
+    throw new Error(`API returned invalid JSON (HTTP ${response.status}).`);
   }
 }
 
@@ -169,14 +200,13 @@ export async function resolveEpisodeStream(
 
   const base = apiBase();
   const id = encodeURIComponent(anilistId);
-  const metadata = await getJson(base + "/episodes/" + id);
-  if (!metadata) {
-    throw new Error("The Anivexa API could not return episode data. Check that the API is deployed and reachable.");
-  }
-
+  const metadata = await getJson(base + "/episodes/" + id + "?map=false");
   const metadataObject = asObject(metadata);
   if (!metadataObject || metadataObject.error) {
-    throw new Error("The Anivexa API returned an invalid episode response.");
+    const detail = typeof metadataObject?.error === "string"
+      ? metadataObject.error
+      : "The API did not return an episode object.";
+    throw new Error("Invalid episode response: " + detail);
   }
 
   // /episodes/:anilistId returns one { ok, data } result per provider.
@@ -198,13 +228,22 @@ export async function resolveEpisodeStream(
     const batch = availableProviders.slice(start, start + 4);
     const results = await Promise.all(batch.map(async (provider) => {
       const path = "/watch/" + provider + "/" + id + "/" + audio + "/" + provider + "-" + encodeURIComponent(String(episode));
-      const data = await getJson(base + path);
-      return { provider, data };
+      try {
+        return { provider, data: await getJson(base + path) };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return { provider, error: message.slice(0, 180) };
+      }
     }));
 
     for (const result of results) {
-      if (!result.data) {
-        errors.push(result.provider);
+      if ("error" in result) {
+        errors.push(result.provider + ": " + result.error);
+        continue;
+      }
+      const responseObject = asObject(result.data);
+      if (responseObject && typeof responseObject.error === "string") {
+        errors.push(result.provider + ": " + responseObject.error.slice(0, 180));
         continue;
       }
       for (const stream of normalize(result.data, result.provider)) {
@@ -218,7 +257,7 @@ export async function resolveEpisodeStream(
   }
 
   if (!resolved.length) {
-    const failed = errors.length ? " Providers that did not respond: " + errors.join(", ") + "." : "";
+    const failed = errors.length ? " Provider errors: " + errors.slice(0, 4).join(" | ") + "." : "";
     throw new Error("Anivexa returned no supported HLS or MP4 source for episode " + episode + " (" + audio + ")." + failed);
   }
 
