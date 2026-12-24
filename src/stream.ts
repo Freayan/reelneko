@@ -12,6 +12,7 @@ export type ResolvedStream = {
   url: string;
   referer: string;
   origin?: string;
+  quality?: string;
   provider?: string;
 };
 
@@ -61,8 +62,9 @@ function normalize(data: unknown, fallbackProvider: string): ResolvedStream[] {
       const parsed = new URL(url);
       const referer = stringValue(item.referer, item.Referer, headers.Referer, headers.referer) || parsed.origin + "/";
       const origin = stringValue(item.origin, item.Origin, headers.Origin, headers.origin);
-      const provider = stringValue(item.provider, item.server, item.name, item.quality, item.label) || fallbackProvider;
-      streams.push({ url, referer, ...(origin ? { origin } : {}), provider });
+      const provider = stringValue(item.provider, item.server, item.name, item.label) || fallbackProvider;
+      const quality = stringValue(item.quality, item.resolution);
+      streams.push({ url, referer, ...(origin ? { origin } : {}), ...(quality ? { quality } : {}), provider });
     } catch { /* Ignore malformed stream URLs. */ }
   }
   return streams;
