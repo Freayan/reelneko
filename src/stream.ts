@@ -121,8 +121,10 @@ function normalize(data: unknown, fallbackProvider: Provider): ResolvedStream[] 
         .find((value): value is string => typeof value === "string" && value.trim().length > 0);
       const qualityValue = [item.quality, item.resolution, item.label]
         .find((value): value is string | number => (typeof value === "string" && value.trim().length > 0) || typeof value === "number");
-      const key = [item.playlist_key, item.playlistKey, item.key]
-        .find((value): value is string => typeof value === "string" && value.length > 0);
+      const key = fallbackProvider === "reanime"
+        ? [item.playlist_key, item.playlistKey, item.key]
+          .find((value): value is string => typeof value === "string" && value.length > 0)
+        : undefined;
       const type: "hls" | "mp4" = typeValue === "mp4" || /\.mp4$/i.test(parsed.pathname) ? "mp4" : "hls";
 
       streams.push({
