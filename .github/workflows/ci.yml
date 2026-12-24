@@ -2,7 +2,7 @@ name: ReelNeko CI
 
 on:
   push:
-    branches: [feature/hls-playback]
+    branches: [feature/hls-playback, main]
   pull_request:
     branches: [main]
 
