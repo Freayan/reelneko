@@ -71,3 +71,78 @@ nav,button{-webkit-user-select:none;user-select:none}
 .episode-link{display:flex;align-items:center;gap:12px;min-width:0;flex:1}
 .episode-link b{margin:0}
 .episodes .episode{min-width:0}
+
+
+/* ReelNeko watch page refresh */
+.watch-page{max-width:820px;margin:0 auto}
+.watch-notice{display:flex;align-items:center;gap:9px;padding:10px 13px;margin:4px 0 10px;border:1px solid color-mix(in srgb,var(--accent) 24%,transparent);border-radius:11px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));color:var(--dim);font-size:12px}
+.watch-notice svg{flex:none;color:var(--accent)}
+.watch-topbar{position:static;display:flex;align-items:center;justify-content:space-between;min-height:54px;margin:0 0 10px;padding:0;gap:12px}
+.watch-topbar::before{display:none}
+.watch-topbar .back{width:38px;height:38px;margin:0;flex:none}
+.watch-brand{display:flex;align-items:center;gap:9px;margin-right:auto}
+.watch-brand-mark{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--accent);color:#fff;font:700 17px "Space Grotesk",sans-serif}
+.watch-brand b,.watch-brand small{display:block;line-height:1.2}
+.watch-brand b{font:700 15px "Space Grotesk",sans-serif}
+.watch-brand small{margin-top:3px;font-size:9px;letter-spacing:.12em;color:var(--dim)}
+.watch-search{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:var(--raised);color:var(--text)}
+.watch-heading{position:static;display:flex;align-items:center;justify-content:space-between;min-height:0;margin:8px 0 12px;padding:0}
+.watch-heading::before{display:none}
+.watch-heading h1{font-size:clamp(20px,4vw,25px);overflow-wrap:anywhere}
+.watch-heading p{margin-top:3px;font-size:13px}
+.watch-live-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 13%,transparent);flex:none}
+.player-shell{border:1px solid #ffffff12;border-radius:16px;padding:4px;background:#050506;box-shadow:0 12px 34px #0005}
+.watch-page .player-wrap{position:relative;width:100%;aspect-ratio:16/9;max-height:min(68vh,620px);margin:0;border-radius:12px;overflow:hidden;background:#000}
+.watch-page .player-wrap video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
+.player-loading,.player-error{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:9px;padding:20px;background:linear-gradient(145deg,#17171b,#080809);text-align:center;pointer-events:none}
+.player-loading b,.player-error b{font:600 14px "Space Grotesk",sans-serif;color:#f7f7f9}
+.player-loading small,.player-error span{max-width:440px;font-size:12px;color:#aaa}
+.player-spinner{width:25px;height:25px;border:2px solid #ffffff24;border-top-color:var(--accent);border-radius:50%;animation:watch-spin .8s linear infinite}
+@keyframes watch-spin{to{transform:rotate(360deg)}}
+.watch-controls{display:flex;align-items:center;gap:3px;padding:9px 2px 13px;overflow-x:auto;scrollbar-width:none}
+.watch-controls::-webkit-scrollbar{display:none}
+.watch-ctrl{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;padding:8px 9px;border-radius:9px;background:transparent;color:var(--dim);font-size:12px;font-weight:600;white-space:nowrap}
+.watch-ctrl.active{color:var(--text);background:var(--raised)}
+.watch-ctrl.icon{width:36px;padding:8px}
+.watch-ctrl.liked{color:var(--accent)}
+.watch-ctrl.liked svg{fill:color-mix(in srgb,var(--accent) 20%,transparent)}
+.watch-ctrl.unavailable{opacity:.42;cursor:not-allowed}
+.watch-control-divider{width:1px;height:18px;margin:0 5px;background:#ffffff24;flex:none}
+.watch-card{padding:15px;border:1px solid #ffffff12;border-radius:15px;background:var(--surface)}
+.watch-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.watch-eyebrow{display:block;margin-bottom:4px;color:var(--dim);font-size:9px;font-weight:700;letter-spacing:.14em}
+.watch-card-head h2{margin:0;font-size:17px;overflow-wrap:anywhere}
+.watch-card-head p{margin-top:3px;font-size:12px}
+.watch-source-indicator{flex:none;margin-top:3px;padding:5px 8px;border-radius:7px;background:var(--raised);color:var(--dim);font-size:9px;font-weight:700;letter-spacing:.08em}
+.watch-tags{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 5px}
+.watch-tags span{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border-radius:7px;background:var(--raised);color:var(--dim);font-size:10px;font-weight:600}
+.watch-tags span svg{color:var(--accent)}
+.watch-selectors{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:13px 0}
+.watch-field{display:flex;min-width:0;flex-direction:column;gap:6px}
+.watch-field>span{color:var(--dim);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.watch-field select{width:100%;min-width:0;height:41px;padding:0 11px;border:1px solid #ffffff15;border-radius:9px;background:var(--raised);color:var(--text);font-size:13px}
+.watch-field select:disabled{opacity:.5}
+.watch-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.watch-action{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:42px;padding:9px 12px;border:1px solid #ffffff16;border-radius:10px;background:var(--raised);color:var(--text);font-size:12px;font-weight:700;text-align:center}
+.watch-action.download{border-color:color-mix(in srgb,#30d158 30%,transparent);background:color-mix(in srgb,#30d158 9%,var(--surface));color:#4ade80}
+.watch-action.disabled,.watch-action:disabled{opacity:.5;cursor:not-allowed}
+.watch-hint{margin-top:9px;font-size:11px;line-height:1.45}
+.watch-episodes{margin:18px 0 0}
+.watch-section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;color:var(--dim);font:700 11px "Space Grotesk",sans-serif;letter-spacing:.12em}
+.watch-section-head>div{display:flex;gap:6px}
+.watch-section-head button{display:grid;place-items:center;width:31px;height:31px;border:1px solid #ffffff12;border-radius:50%;background:var(--raised);color:var(--text)}
+.watch-section-head button:disabled{opacity:.35;cursor:not-allowed}
+.watch-episode-strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:5px;scrollbar-width:none}
+.watch-episode-strip::-webkit-scrollbar{display:none}
+.watch-episode-chip{flex:none;padding:10px 13px;border:1px solid #ffffff12;border-radius:9px;background:var(--surface);color:var(--dim);font-size:12px;font-weight:600}
+.watch-episode-chip.current{border-color:color-mix(in srgb,var(--accent) 55%,transparent);background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--text)}
+.watch-modal-backdrop{position:fixed;inset:0;z-index:20;display:grid;place-items:end center;padding:18px;background:#000a;backdrop-filter:blur(7px)}
+.watch-modal{position:relative;width:min(100%,520px);max-height:85dvh;overflow:auto;padding:23px 18px calc(18px + env(safe-area-inset-bottom));border:1px solid #ffffff18;border-radius:22px;background:var(--surface);box-shadow:0 24px 70px #0008}
+.watch-modal h2{margin:0 34px 8px 0;font-size:20px}
+.watch-modal>p{margin:0 0 16px;font-size:12px;line-height:1.5}
+.watch-modal-close{position:absolute;top:14px;right:14px;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--raised)}
+.watch-modal .watch-field{margin:14px 0}
+.watch-modal .watch-action{width:100%;margin-top:9px}
+.watch-report-text{width:100%;margin-top:12px;padding:10px;border:1px solid #ffffff18;border-radius:9px;background:var(--raised);color:var(--text);font:11px/1.45 ui-monospace,monospace;resize:vertical}
+@media(min-width:800px){.watch-page{padding-top:8px}.watch-modal-backdrop{place-items:center}.watch-controls{padding-bottom:15px}}
+@media(max-width:380px){.watch-ctrl{gap:4px;padding:8px 7px;font-size:11px}.watch-ctrl.icon{width:32px}.watch-source-indicator{font-size:8px}.watch-card{padding:12px}}
